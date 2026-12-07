@@ -25,7 +25,7 @@
   <div class="card">
     <h1>PiQuest</h1>
     <p>Quiz chronométrés (15s), XP, Pass Premium et Tournois sur Pi Network.</p>
-    <input id="usernameInput" placeholder="Entre ton pseudo Pi (ex: pierre_pi)" />
+    <input id="usernameInput" placeholder="Entre ton pseudo Pi (ex: 226Jpierrre)" />
     <button onclick="loginUser()">Connexion / Profil</button>
     <button class="secondary" onclick="connectPiSdk()">Connexion Pi Browser (SDK)</button>
     <div id="profileBox" style="margin-top:12px;"></div>
@@ -56,21 +56,33 @@
     let currentUser = null;
     let currentSessionId = null;
     let countdownInterval = null;
+    let piReady = false;
 
-    if (window.Pi) {
-      window.Pi.init({ version: "2.0", sandbox: true });
+    function initPiSdk() {
+      if (window.Pi && !piReady) {
+        window.Pi.init({ version: "2.0", sandbox: true });
+        piReady = true;
+      }
+      return piReady;
     }
 
+    initPiSdk();
+
     async function connectPiSdk() {
-      if (!window.Pi) {
-        return alert("Ouvre l'application dans Pi Browser ou saisis ton pseudo Pi ci-dessus.");
+      if (!initPiSdk()) {
+        alert("SDK Pi non détecté. Ouvre ce lien dans Pi Browser ou utilise Connexion / Profil.");
+        return;
       }
-      const scopes = ['username', 'payments'];
-      const auth = await window.Pi.authenticate(scopes, (payment) => {
-        console.log("Paiement incomplet détecté:", payment);
-      });
-      document.getElementById('usernameInput').value = auth.user.username;
-      await loginUser();
+      try {
+        const scopes = ['username', 'payments'];
+        const auth = await window.Pi.authenticate(scopes, (payment) => {
+          console.log("Paiement incomplet détecté:", payment);
+        });
+        document.getElementById('usernameInput').value = auth.user.username;
+        await loginUser();
+      } catch (err) {
+        alert("Erreur SDK : " + (err && err.message ? err.message : JSON.stringify(err)));
+      }
     }
 
     async function loginUser() {
@@ -179,4 +191,5 @@
     }
   </script>
 </body>
-</html>
+  </html>
+  
