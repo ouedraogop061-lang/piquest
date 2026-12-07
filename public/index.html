@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PiQuest — Quiz & Tournois Pi</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
+    .card { max-width: 520px; margin: 0 auto 16px; background: #1e293b; border-radius: 14px; padding: 18px; border: 1px solid #334155; }
+    h1, h2, h3 { margin-top: 0; color: #fbbf24; }
+    input, button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 10px; border: none; font-size: 15px; }
+    input { background: #0f172a; color: #fff; border: 1px solid #475569; }
+    button { background: #7c3aed; color: #fff; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #0284c7; }
+    button.gold { background: #d97706; }
+    .opt { text-align: left; background: #334155; margin-top: 8px; }
+    .timer { font-size: 20px; font-weight: 700; color: #38bdf8; margin: 10px 0; }
+    .badge { display: inline-block; background: #334155; padding: 4px 10px; border-radius: 999px; font-size: 13px; margin-right: 6px; }
+    pre { background: #0f172a; padding: 12px; border-radius: 10px; overflow-x: auto; font-size: 12px; color: #a7f3d0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>PiQuest</h1>
+    <p>Quiz chronométrés (15s), XP, Pass Premium et Tournois sur Pi Network.</p>
+    <input id="usernameInput" placeholder="Entre ton pseudo Pi (ex: pierre_pi)" />
+    <button onclick="loginUser()">Connexion / Profil</button>
+    <button class="secondary" onclick="connectPiSdk()">Connexion Pi Browser (SDK)</button>
+    <div id="profileBox" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Quiz (15s)</h2>
+    <button onclick="startQuestion()">Démarrer une question</button>
+    <div id="timerBox" class="timer"></div>
+    <div id="quizBox"></div>
+    <div id="resultBox" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Boutique & Tournois</h2>
+    <button class="gold" onclick="buyItem('premium_pass', 2)">Pass Premium (2 Pi — 100 % créateur, XP x2)</button>
+    <button class="secondary" onclick="buyItem('tournament', 1)">Rejoindre le Tournoi (1 Pi — 75 % cagnotte / 25 % créateur)</button>
+    <div id="shopBox" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="card" id="adminCard" style="display:none;">
+    <h2>Panneau Administrateur</h2>
+    <button onclick="loadAdmin()">Actualiser les stats & paiements</button>
+    <pre id="adminBox"></pre>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let currentSessionId = null;
+    let countdownInterval = null;
+
+    if (window.Pi) {
+      window.Pi.init({ version: "2.0", sandbox: true });
+    }
+
+    async function connectPiSdk() {
+      if (!window.Pi) {
+        return alert("Ouvre l'application dans Pi Browser ou saisis ton pseudo Pi ci-dessus.");
+      }
+      const scopes = ['username', 'payments'];
+      const auth = await window.Pi.authenticate(scopes, (payment) => {
+        console.log("Paiement incomplet détecté:", payment);
+      });
+      document.getElementById('usernameInput').value = auth.user.username;
+      await loginUser();
+    }
+
+    async function loginUser() {
+      const username = document.getElementById('usernameInput').value.trim();
+      if (!username) return alert("Saisis un pseudo Pi.");
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'Erreur');
+      currentUser = data.user;
+      renderProfile();
+      document.getElementById('adminCard').style.display = data.isAdmin ? 'block' : 'none';
+      if (data.isAdmin) loadAdmin();
+    }
+
+    function renderProfile() {
+      if (!currentUser) return;
+      document.getElementById('profileBox').innerHTML = `
+        <span class="badge">@${currentUser.username}</span>
+        <span class="badge">XP : ${currentUser.xp}</span>
+        <span class="badge">${currentUser.hasPremiumPass ? 'Pass Premium actif (XP x2)' : 'Standard'}</span>
+      `;
+    }
+
+    async function startQuestion() {
+      if (!currentUser) return alert("Connecte-toi d'abord avec ton pseudo Pi.");
+      const randomId = Math.floor(Math.random() * 4) + 1;
+      const res = await fetch('/api/quiz/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: currentUser.username, questionId: randomId })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'Erreur');
+
+      currentSessionId = data.sessionId;
+      document.getElementById('resultBox').textContent = '';
+
+      let timeLeft = data.durationSeconds || 15;
+      clearInterval(countdownInterval);
+      document.getElementById('timerBox').textContent = `Temps restant : ${timeLeft}s`;
+      countdownInterval = setInterval(() => {
+        timeLeft -= 1;
+        document.getElementById('timerBox').textContent = `Temps restant : ${Math.max(0, timeLeft)}s`;
+        if (timeLeft <= 0) clearInterval(countdownInterval);
+      }, 1000);
+
+      const optionsHtml = data.question.options.map((opt, idx) =>
+        `<button class="opt" onclick="submitAnswer(${idx})">${opt}</button>`
+      ).join('');
+      document.getElementById('quizBox').innerHTML = `<h3>${data.question.q}</h3>${optionsHtml}`;
+    }
+
+    async function submitAnswer(selectedIndex) {
+      if (!currentSessionId) return;
+      clearInterval(countdownInterval);
+      const res = await fetch('/api/quiz/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: currentSessionId, selectedIndex })
+      });
+      const data = await res.json();
+      currentSessionId = null;
+      document.getElementById('quizBox').innerHTML = '';
+
+      if (data.correct) {
+        currentUser.xp = data.totalXp;
+        renderProfile();
+        document.getElementById('resultBox').innerHTML = `Bonne réponse ! +${data.xpEarned} XP (Total : ${data.totalXp} XP)`;
+      } else {
+        document.getElementById('resultBox').innerHTML = `Raté (${data.reason || 'mauvaise réponse'}). XP gagné : 0`;
+      }
+    }
+
+    async function buyItem(kind, amountPi) {
+      if (!currentUser) return alert("Connecte-toi d'abord.");
+      const paymentId = `sim_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const res = await fetch('/api/pi/payment/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: currentUser.username,
+          paymentId,
+          kind,
+          amountPi,
+          tournamentId: 'main_tournament'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'Erreur paiement');
+      currentUser = data.user;
+      renderProfile();
+      document.getElementById('shopBox').textContent =
+        `Validé (${amountPi} Pi) — Créateur : ${data.split.creatorPi} Pi | Cagnotte tournoi : ${data.split.prizePoolPi} Pi`;
+      if (document.getElementById('adminCard').style.display !== 'none') loadAdmin();
+    }
+
+    async function loadAdmin() {
+      if (!currentUser) return;
+      const res = await fetch(`/api/admin/overview?username=${encodeURIComponent(currentUser.username)}`);
+      const data = await res.json();
+      document.getElementById('adminBox').textContent = JSON.stringify(data, null, 2);
+    }
+  </script>
+</body>
+</html>
