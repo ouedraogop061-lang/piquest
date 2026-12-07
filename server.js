@@ -18,11 +18,8 @@ const tournaments = new Map();
 const paymentLogs = [];
 
 const QUESTIONS = [
-  { id: 1, q: "Quelle est la capitale du Burkina Faso ?", options: ["Bobo-Dioulasso", "Ouagadougou", "Koudougou", "Banfora"], answer: 1 },
-  { id: 2, q: "Combien de secondes dure le chronomètre standard par question dans PiQuest ?", options: ["10s", "15s", "30s", "45s"], answer: 1 },
-  { id: 3, q: "Quel pourcentage de la cagnotte d'un tournoi revient au créateur ?", options: ["10 %", "25 %", "50 %", "75 %"], answer: 1 },
-  { id: 4, q: "Quel pourcentage des achats de Pass Premium revient au créateur ?", options: ["50 %", "75 %", "90 %", "100 %"], answer: 3 }
-];const QUESTIONS = [
+  
+
   { id: 1, q: "Quel navigateur permet d'accéder aux applications décentralisées de l'écosystème Pi Network ?", options: ["Pi Browser", "Pi Wallet Only", "Pi Node Studio", "Pi Explorer Pro"], answer: 0 },
   { id: 2, q: "Quel outil de l'écosystème Pi Network sert à consulter les transactions et blocs enregistrés sur la blockchain ?", options: ["Pi Chat", "Pi Blockchain Explorer", "Pi Fireside", "Pi Brainstorm"], answer: 1 },
   { id: 3, q: "Quel espace communautaire de Pi Network permet aux pionniers de publier des posts et d'interagir avec des jetons ?", options: ["Pi KYC Hub", "Fireside Forum", "Pi Mining Pool", "Pi Node Cloud"], answer: 1 },
