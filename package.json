@@ -1,0 +1,12 @@
+{
+  "name": "piquest",
+  "version": "1.0.0",
+  "description": "PiQuest quiz application on Pi Network",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
